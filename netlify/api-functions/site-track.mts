@@ -1,13 +1,15 @@
 import type { Context } from '@netlify/functions'
 import { supabaseAdmin } from '../../src/lib/supabase-admin'
-import { buildTrackedVisit, TRACKED_SITES } from './lib/site-track-shared'
+import { buildTrackedVisit, buildWidgetEvent, WIDGET_SITES } from './lib/site-track-shared'
 
 // -----------------------------------------------------------------------------
 // /api/site-track — contador de visitas sem cookies para os outros sites do
 // grupo (hoje: viagemgarantida.com, guardemar.com e voyelis.com). Grava em public.site_visits com a coluna
 // `site`, que o módulo Site visits do admin filtra.
 //
-// O adlerrochefort.com continua a usar o seu próprio /api/metrics/track.
+// O adlerrochefort.com continua a usar o seu próprio /api/metrics/track para as visitas,
+// mas envia para aqui os eventos do comparador HelloSafe (action "widget-event"),
+// que os quatro sites gravam em public.site_widget_events.
 //
 // Responde sempre 204 depressa: um contador nunca pode atrasar uma página nem
 // mostrar erros ao visitante. As falhas ficam só no log.
@@ -15,7 +17,7 @@ import { buildTrackedVisit, TRACKED_SITES } from './lib/site-track-shared'
 
 export const config = { path: '/api/site-track' }
 
-const ORIGINS = new Set(TRACKED_SITES.flatMap((s) => [`https://${s}`, `https://www.${s}`]))
+const ORIGINS = new Set(WIDGET_SITES.flatMap((s) => [`https://${s}`, `https://www.${s}`]))
 const MAX_BODY_BYTES = 4 * 1024
 
 function done(req: Request) {
@@ -41,6 +43,20 @@ export default async function handler(req: Request, context: Context) {
   try {
     body = JSON.parse(text)
   } catch {
+    return done(req)
+  }
+
+  const meta = { userAgent: req.headers.get('user-agent') || '', country: context?.geo?.country?.code || '' }
+  if ((body as { action?: unknown })?.action === 'widget-event') {
+    const row = buildWidgetEvent(body, meta)
+    if (!row) return done(req)
+    try {
+      const { error } = await supabaseAdmin.from('site_widget_events').insert(row)
+      // 23505 = the same sale sent twice (unique per site and order): expected, not a failure.
+      if (error && error.code !== '23505') console.log(JSON.stringify({ event: 'site_track_failed', kind: 'widget', code: error.code }))
+    } catch (err) {
+      console.log(JSON.stringify({ event: 'site_track_failed', kind: 'widget', error: (err as Error).name }))
+    }
     return done(req)
   }
 

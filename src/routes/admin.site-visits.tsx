@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { AppLayout } from '@/components/AppLayout'
 import { useIdentity } from '@/lib/identity-context'
 import { fetchSiteVisits } from '@/lib/site-visits.functions'
-import { SITES, isSiteKey, type SiteKey, type SiteVisitsSummary } from '@/lib/site-visits'
+import { SITES, isSiteKey, tripLabel, type SiteKey, type SiteVisitsSummary } from '@/lib/site-visits'
 
 export const Route = createFileRoute('/admin/site-visits')({
   component: SiteVisitsPage,
@@ -59,6 +59,21 @@ function countryName(code: string) {
 function dayLabel(iso: string) {
   const d = new Date(`${iso}T12:00:00Z`)
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+}
+
+// Sites with the HelloSafe travel comparator on their pages (Guardemar has none).
+const HAS_COMPARATOR: Record<SiteKey, boolean> = { 'adlerrochefort.com': true, 'viagemgarantida.com': true, 'guardemar.com': false, 'voyelis.com': true }
+
+function pct(part: number, whole: number) {
+  return whole ? `${((part / whole) * 100).toFixed(1)}%` : '—'
+}
+
+function money(amount: number, currency: string) {
+  try {
+    return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(amount)
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`
+  }
 }
 
 function seconds(n: number) {
@@ -178,11 +193,13 @@ function SiteVisitsPage() {
           </div>
         </section>
 
+        {HAS_COMPARATOR[data.site] && <ComparatorSection data={data} scope={scope} />}
+
         {!isToday && <section className="admin-panel" aria-labelledby="sv-days">
           <div className="admin-panel-head"><h2 id="sv-days" className="admin-panel-title">By day</h2></div>
           <div className="admin-table-wrap overflow-x-auto">
             <table className="admin-table w-full">
-              <thead><tr><th>Day</th><th className="w-[40%]">Visits</th><th>Pages</th><th>From Google</th><th>From AI</th>{data.hasLeads && <th>Leads</th>}</tr></thead>
+              <thead><tr><th>Day</th><th className="w-[40%]">Visits</th><th>Pages</th><th>From Google</th><th>From AI</th>{data.hasLeads && <th>Leads</th>}{HAS_COMPARATOR[data.site] && <><th>Comparisons</th><th>Sales</th></>}</tr></thead>
               <tbody>
                 {[...data.days].reverse().map((d) => <tr key={d.date}
                   className={`sv-day-row ${data.focusDay === d.date ? 'is-selected' : ''}`}
@@ -201,6 +218,7 @@ function SiteVisitsPage() {
                   <td className="tabular-nums">{d.fromGoogle}</td>
                   <td className="tabular-nums">{d.fromAi}</td>
                   {data.hasLeads && <td className="tabular-nums">{d.leads ? <strong>{d.leads}</strong> : 0}</td>}
+                  {HAS_COMPARATOR[data.site] && <><td className="tabular-nums">{d.quotes}</td><td className="tabular-nums">{d.sales ? <strong>{d.sales}</strong> : 0}</td></>}
                 </tr>)}
               </tbody>
             </table>
@@ -253,4 +271,88 @@ function SiteVisitsPage() {
       </>}
     </div>
   </AppLayout>
+}
+
+
+/** HelloSafe travel comparator: visits → comparisons → offer clicks → sales, for the selected site and period. */
+function ComparatorSection({ data, scope }: { data: SiteVisitsSummary; scope: string }) {
+  const c = data.comparator
+  const t = c.totals
+  return <section className="space-y-4" aria-labelledby="sv-comparator">
+    <div>
+      <h2 id="sv-comparator" className="admin-panel-title">Travel comparator (HelloSafe widget) · {scope}</h2>
+      <p className="text-xs text-[var(--admin-muted)]">Counted for every visitor, without cookies and without personal data. The official sales and commissions are the ones HelloSafe reports.</p>
+    </div>
+    <section className="admin-kpi-grid" aria-label="Comparator funnel">
+      <div className="admin-kpi-card">
+        <p className="admin-kpi-label">Comparisons</p>
+        <p className="admin-kpi-value">{t.quotes}</p>
+        <p className="admin-kpi-note">{t.quoteVisits} visits compared · {pct(t.quoteVisits, data.totals.visits)} of visits</p>
+      </div>
+      <div className="admin-kpi-card">
+        <p className="admin-kpi-label">Offer clicks</p>
+        <p className="admin-kpi-value">{t.clicks}</p>
+        <p className="admin-kpi-note">{pct(t.clicks, t.quotes)} of comparisons</p>
+      </div>
+      <div className="admin-kpi-card admin-kpi-card--strong">
+        <p className="admin-kpi-label">Sales</p>
+        <p className="admin-kpi-value">{t.sales}</p>
+        <p className="admin-kpi-note">{pct(t.sales, t.quotes)} of comparisons · {pct(t.sales, data.totals.visits)} of visits</p>
+      </div>
+      <div className="admin-kpi-card">
+        <p className="admin-kpi-label">Sales value</p>
+        <p className="admin-kpi-value">{t.revenue.length ? t.revenue.map((r) => money(r.amount, r.currency)).join(' · ') : '—'}</p>
+        <p className="admin-kpi-note">Premiums paid by the clients, as sent by the widget</p>
+      </div>
+    </section>
+
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section className="admin-panel" aria-labelledby="sv-cmp-sources">
+        <div className="admin-panel-head"><h2 id="sv-cmp-sources" className="admin-panel-title">Comparisons and sales by source</h2></div>
+        <table className="admin-table w-full">
+          <thead><tr><th>Source</th><th className="text-right">Comparisons</th><th className="text-right">Sales</th></tr></thead>
+          <tbody><TopRows key={`cs${scope}`} cols={3} items={c.sources} render={(s) => <tr key={s.label}><td>{s.label}</td><td className="text-right tabular-nums">{s.quotes}</td><td className="text-right tabular-nums">{s.sales}</td></tr>} /></tbody>
+        </table>
+      </section>
+      <section className="admin-panel" aria-labelledby="sv-cmp-trips">
+        <div className="admin-panel-head"><h2 id="sv-cmp-trips" className="admin-panel-title">By trip type</h2></div>
+        <table className="admin-table w-full">
+          <thead><tr><th>Trip type</th><th className="text-right">Comparisons</th><th className="text-right">Clicks</th><th className="text-right">Sales</th></tr></thead>
+          <tbody><TopRows key={`ct${scope}`} cols={4} items={c.tripTypes} render={(x) => <tr key={x.label}><td>{x.label}</td><td className="text-right tabular-nums">{x.quotes}</td><td className="text-right tabular-nums">{x.clicks}</td><td className="text-right tabular-nums">{x.sales}</td></tr>} /></tbody>
+        </table>
+      </section>
+      <section className="admin-panel" aria-labelledby="sv-cmp-insurers">
+        <div className="admin-panel-head"><h2 id="sv-cmp-insurers" className="admin-panel-title">By insurer</h2></div>
+        <table className="admin-table w-full">
+          <thead><tr><th>Insurer</th><th className="text-right">Clicks</th><th className="text-right">Sales</th></tr></thead>
+          <tbody><TopRows key={`ci${scope}`} cols={3} items={c.insurers} render={(x) => <tr key={x.label}><td>{x.label}</td><td className="text-right tabular-nums">{x.clicks}</td><td className="text-right tabular-nums">{x.sales}</td></tr>} /></tbody>
+        </table>
+      </section>
+      <section className="admin-panel" aria-labelledby="sv-cmp-pages">
+        <div className="admin-panel-head"><h2 id="sv-cmp-pages" className="admin-panel-title">Pages where they compared</h2></div>
+        <table className="admin-table w-full">
+          <thead><tr><th>Page</th><th className="text-right">Comparisons</th><th className="text-right">Sales</th></tr></thead>
+          <tbody><TopRows key={`cp${scope}`} cols={3} items={c.pages} render={(x) => <tr key={x.path}>
+            <td className="max-w-[320px] truncate">{x.path === '—' ? '—' : <a href={`https://${data.site}${x.path}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{x.path}</a>}</td>
+            <td className="text-right tabular-nums">{x.quotes}</td><td className="text-right tabular-nums">{x.sales}</td></tr>} /></tbody>
+        </table>
+      </section>
+    </div>
+
+    {c.sales.length > 0 && <section className="admin-panel" aria-labelledby="sv-cmp-sales">
+      <div className="admin-panel-head"><h2 id="sv-cmp-sales" className="admin-panel-title">Latest sales</h2></div>
+      <div className="admin-table-wrap overflow-x-auto">
+        <table className="admin-table w-full">
+          <thead><tr><th>When</th><th>Insurer</th><th>Trip type</th><th>Country</th><th className="text-right">Premium</th></tr></thead>
+          <tbody>{c.sales.map((x, i) => <tr key={`${x.created_at}${i}`}>
+            <td className="whitespace-nowrap">{new Date(x.created_at).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+            <td>{x.insurer ?? '—'}</td>
+            <td>{tripLabel(x.trip_type)}</td>
+            <td>{x.country ? countryName(x.country) : '—'}</td>
+            <td className="text-right tabular-nums">{x.price !== null && x.currency ? money(x.price, x.currency) : '—'}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>}
+  </section>
 }

@@ -24,7 +24,30 @@ export type SiteVisitRow = {
   duration_seconds: number | null
 }
 
-export type DayStat = { date: string; pageViews: number; visits: number; fromGoogle: number; fromAi: number; leads: number }
+export type DayStat = { date: string; pageViews: number; visits: number; fromGoogle: number; fromAi: number; leads: number; quotes: number; sales: number }
+
+// HelloSafe comparator (widget) events, from public.site_widget_events (written by /api/site-track).
+export type WidgetEventRow = {
+  created_at: string
+  event: 'quote_viewed' | 'offer_clicked' | 'sale_confirmed'
+  visit_id: string | null
+  session_id: string | null
+  path: string | null
+  country: string | null
+  trip_type: string | null
+  insurer: string | null
+  price: number | string | null
+  currency: string | null
+}
+
+export type ComparatorSummary = {
+  totals: { quotes: number; quoteVisits: number; clicks: number; sales: number; revenue: Array<{ currency: string; amount: number }> }
+  tripTypes: Array<{ label: string; quotes: number; clicks: number; sales: number }>
+  insurers: Array<{ label: string; clicks: number; sales: number }>
+  sources: Array<{ label: string; quotes: number; sales: number }>
+  pages: Array<{ path: string; quotes: number; sales: number }>
+  sales: Array<{ created_at: string; insurer: string | null; price: number | null; currency: string | null; trip_type: string | null; path: string | null; country: string | null }>
+}
 export type SiteVisitsSummary = {
   days: DayStat[]
   totals: { pageViews: number; visits: number; leads: number; avgSeconds: number }
@@ -36,6 +59,7 @@ export type SiteVisitsSummary = {
   focusDay?: string
   site: SiteKey
   hasLeads: boolean
+  comparator: ComparatorSummary
 }
 
 const TZ = 'Europe/Lisbon'
@@ -87,18 +111,108 @@ function top<T>(map: Map<string, T>, score: (v: T) => number, n: number): Array<
  * period but restricts every other figure (totals, sources, pages,
  * countries, languages, devices) to that single day.
  */
-export function summarise(rows: SiteVisitRow[], leadDates: string[], days: number, now = new Date(), focusDay?: string, site: SiteKey = 'adlerrochefort.com'): SiteVisitsSummary {
-  const full = { ...summariseAll(rows, leadDates, days, now), site, hasLeads: site === 'adlerrochefort.com' }
+export function summarise(rows: SiteVisitRow[], leadDates: string[], days: number, now = new Date(), focusDay?: string, site: SiteKey = 'adlerrochefort.com', events: WidgetEventRow[] = []): SiteVisitsSummary {
+  const fullBase = summariseAll(rows, leadDates, days, now)
+  addEventsPerDay(fullBase.days, events)
+  const full = { ...fullBase, site, hasLeads: site === 'adlerrochefort.com', comparator: summariseComparator(events, rows) }
   if (!focusDay || !full.days.some((d) => d.date === focusDay)) return full
   const dayRows = rows.filter((r) => lisbonDate(r.created_at) === focusDay)
   const dayLeads = leadDates.filter((l) => lisbonDate(l) === focusDay)
+  const dayEvents = events.filter((e) => lisbonDate(e.created_at) === focusDay)
   const focused = summariseAll(dayRows, dayLeads, days, now)
-  return { ...focused, days: full.days, focusDay, site, hasLeads: full.hasLeads }
+  // Attribution still looks at the whole period's page views (the landing may be on an earlier row).
+  return { ...focused, days: full.days, focusDay, site, hasLeads: full.hasLeads, comparator: summariseComparator(dayEvents, rows) }
 }
 
-function summariseAll(rows: SiteVisitRow[], leadDates: string[], days: number, now: Date): Omit<SiteVisitsSummary, 'site' | 'hasLeads'> {
+function addEventsPerDay(dayList: DayStat[], events: WidgetEventRow[]) {
+  const byDate = new Map(dayList.map((d) => [d.date, d]))
+  for (const e of events) {
+    const d = byDate.get(lisbonDate(e.created_at))
+    if (!d) continue
+    if (e.event === 'quote_viewed') d.quotes++
+    if (e.event === 'sale_confirmed') d.sales++
+  }
+}
+
+const TRIP_LABEL: Record<string, string> = {
+  forTourism: 'Leisure', leisure: 'Leisure', lazer: 'Leisure', business: 'Business', trabalho: 'Business', cruise: 'Cruise', cruzeiro: 'Cruise',
+  annual: 'Annual multi-trip', anual: 'Annual multi-trip', schengenArea: 'Schengen visa', schengen: 'Schengen visa',
+  cancellation: 'Cancellation only', cancelamento: 'Cancellation only', studyInternship: 'Studies / internship', study: 'Studies / internship', estudos: 'Studies / internship',
+  whv: 'Working holiday', 'working-holiday': 'Working holiday', digitalNomad: 'Digital nomad', nomad: 'Digital nomad', nomada: 'Digital nomad',
+  expat: 'Expatriation', expatriacao: 'Expatriation', auPair: 'Au pair', 'au-pair': 'Au pair', humanitarian: 'Humanitarian', humanitaria: 'Humanitarian',
+}
+export const tripLabel = (t: string | null) => (t ? TRIP_LABEL[t] ?? t : 'Not stated')
+const NOT_ATTRIBUTABLE = 'Not attributable (no cookie consent)'
+
+/**
+ * Funnel figures for the HelloSafe comparator. A comparison, click or sale is
+ * attributed to the source of the visit it happened in: the page view itself
+ * when it was the landing page, otherwise the landing page of the same session
+ * (sessions exist only for visitors who accepted statistics cookies).
+ */
+export function summariseComparator(events: WidgetEventRow[], rows: SiteVisitRow[]): ComparatorSummary {
+  const byVisit = new Map(rows.map((r) => [r.visit_id, r]))
+  const landingBySession = new Map<string, string>()
+  for (const r of rows) if (r.is_landing && r.session_id && !landingBySession.has(r.session_id)) landingBySession.set(r.session_id, sourceLabel(r.source, r.medium))
+  const sourceOf = (e: WidgetEventRow) => {
+    const v = e.visit_id ? byVisit.get(e.visit_id) : undefined
+    if (v?.is_landing) return sourceLabel(v.source, v.medium)
+    const sid = e.session_id || v?.session_id
+    return (sid && landingBySession.get(sid)) || NOT_ATTRIBUTABLE
+  }
+
+  const quoteVisits = new Set<string>()
+  const revenue = new Map<string, number>()
+  const trips = new Map<string, { quotes: number; clicks: number; sales: number }>()
+  const insurers = new Map<string, { clicks: number; sales: number }>()
+  const sources = new Map<string, { quotes: number; sales: number }>()
+  const pages = new Map<string, { quotes: number; sales: number }>()
+  const sales: ComparatorSummary['sales'] = []
+  let quotes = 0, clicks = 0, saleCount = 0
+
+  for (const e of events) {
+    const trip = tripLabel(e.trip_type)
+    const t = trips.get(trip) || { quotes: 0, clicks: 0, sales: 0 }
+    const src = sourceOf(e)
+    const s = sources.get(src) || { quotes: 0, sales: 0 }
+    const path = e.path || '—'
+    const p = pages.get(path) || { quotes: 0, sales: 0 }
+    const price = e.price === null || e.price === undefined ? null : Number(e.price)
+    if (e.event === 'quote_viewed') {
+      quotes++; t.quotes++; s.quotes++; p.quotes++
+      quoteVisits.add(e.session_id || e.visit_id || `${e.created_at}${path}`)
+    } else if (e.event === 'offer_clicked') {
+      clicks++; t.clicks++
+      const ins = e.insurer || 'Not stated'
+      const i = insurers.get(ins) || { clicks: 0, sales: 0 }
+      i.clicks++; insurers.set(ins, i)
+    } else if (e.event === 'sale_confirmed') {
+      saleCount++; t.sales++; s.sales++; p.sales++
+      const ins = e.insurer || 'Not stated'
+      const i = insurers.get(ins) || { clicks: 0, sales: 0 }
+      i.sales++; insurers.set(ins, i)
+      if (price !== null && Number.isFinite(price) && e.currency) revenue.set(e.currency, (revenue.get(e.currency) || 0) + price)
+      sales.push({ created_at: e.created_at, insurer: e.insurer, price: price !== null && Number.isFinite(price) ? price : null, currency: e.currency, trip_type: e.trip_type, path: e.path, country: e.country })
+    }
+    trips.set(trip, t); sources.set(src, s); pages.set(path, p)
+  }
+  const sortBy = <T,>(m: Map<string, T>, score: (v: T) => number) => [...m.entries()].sort((a, b) => score(b[1]) - score(a[1]))
+  return {
+    totals: {
+      quotes, quoteVisits: quoteVisits.size, clicks, sales: saleCount,
+      revenue: [...revenue.entries()].map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 })),
+    },
+    tripTypes: sortBy(trips, (v) => v.quotes * 1000 + v.sales).map(([label, v]) => ({ label, ...v })),
+    insurers: sortBy(insurers, (v) => v.sales * 1000 + v.clicks).map(([label, v]) => ({ label, ...v })),
+    sources: sortBy(sources, (v) => v.sales * 1000 + v.quotes).filter(([, v]) => v.quotes || v.sales).map(([label, v]) => ({ label, ...v })),
+    pages: sortBy(pages, (v) => v.sales * 1000 + v.quotes).filter(([, v]) => v.quotes || v.sales).slice(0, 100).map(([path, v]) => ({ path, ...v })),
+    sales: sales.reverse().slice(0, 50),
+  }
+}
+
+function summariseAll(rows: SiteVisitRow[], leadDates: string[], days: number, now: Date): Omit<SiteVisitsSummary, 'site' | 'hasLeads' | 'comparator'> {
   const range = dayRange(days, now)
-  const byDay = new Map(range.map((d) => [d, { date: d, pageViews: 0, visits: 0, fromGoogle: 0, fromAi: 0, leads: 0 }]))
+  const byDay = new Map(range.map((d) => [d, { date: d, pageViews: 0, visits: 0, fromGoogle: 0, fromAi: 0, leads: 0, quotes: 0, sales: 0 }]))
   const sessionsByDay = new Map<string, Set<string>>()
   const allSessions = new Set<string>()
   const sources = new Map<string, number>()

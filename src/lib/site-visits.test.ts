@@ -66,3 +66,30 @@ test('summary carries the site and only Adler & Rochefort has leads', () => {
   assert.equal(s.hasLeads, false)
   assert.equal(summarise([], [], 3, now).hasLeads, true)
 })
+
+import { summariseComparator, type WidgetEventRow } from './site-visits.ts'
+
+test('comparator funnel counts quotes, clicks and sales, revenue per currency and attributes the source', () => {
+  const visits = [
+    row({ visit_id: 'land', session_id: 's9', is_landing: true, source: 'google', medium: 'organic' }),
+    row({ visit_id: 'cmp', session_id: 's9', path: '/compare' }),
+    row({ visit_id: 'anon', session_id: null, is_landing: true, source: 'chatgpt.com', medium: 'ai-assistant' }),
+  ]
+  const ev = (p: Partial<WidgetEventRow>): WidgetEventRow => ({ created_at: '2026-10-18T10:05:00Z', event: 'quote_viewed', visit_id: 'cmp', session_id: 's9', path: '/compare', country: 'PT', trip_type: 'leisure', insurer: null, price: null, currency: null, ...p })
+  const c = summariseComparator([
+    ev({}),
+    ev({ event: 'offer_clicked', insurer: 'Chapka', price: 30 }),
+    ev({ event: 'sale_confirmed', insurer: 'Chapka', price: '30.50', currency: 'EUR' }),
+    ev({ visit_id: 'anon', session_id: null, trip_type: 'annual' }),
+    ev({ visit_id: 'other', session_id: null }),
+  ], visits)
+  assert.equal(c.totals.quotes, 3)
+  assert.equal(c.totals.clicks, 1)
+  assert.equal(c.totals.sales, 1)
+  assert.deepEqual(c.totals.revenue, [{ currency: 'EUR', amount: 30.5 }])
+  assert.equal(c.insurers[0].label, 'Chapka')
+  assert.equal(c.sources.find((s) => s.label.startsWith('Search'))?.sales, 1)
+  assert.equal(c.sources.find((s) => s.label.startsWith('AI'))?.quotes, 1)
+  assert.equal(c.sources.find((s) => s.label.startsWith('Not attributable'))?.quotes, 1)
+  assert.equal(c.tripTypes[0].label, 'Leisure')
+})
