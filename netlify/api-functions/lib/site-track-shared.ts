@@ -132,3 +132,79 @@ export function buildTrackedVisit(body: unknown, { userAgent, country }: { userA
     },
   }
 }
+
+// -----------------------------------------------------------------------------
+// HelloSafe comparator (widget) events → public.site_widget_events.
+// Sent by the travel pages of all four sites (adlerrochefort.com included) with
+// action "widget-event". The widget's own payload carries no personal data; we
+// keep a few known fields plus a small, flattened copy for later analysis.
+// -----------------------------------------------------------------------------
+
+export const WIDGET_SITES = ['adlerrochefort.com', ...TRACKED_SITES] as const
+export type WidgetSite = (typeof WIDGET_SITES)[number]
+export const WIDGET_EVENTS = ['quote_viewed', 'offer_clicked', 'sale_confirmed'] as const
+export type WidgetEvent = (typeof WIDGET_EVENTS)[number]
+
+// Keys that could carry personal data are never stored, whatever the widget sends.
+const PERSONAL_KEY = /name|mail|phone|tel|address|birth|passport|iban|card|holder|traveller|traveler|user/i
+
+const pick = (d: Record<string, unknown>, keys: string[]) => keys.map((k) => d[k]).find((v) => v !== undefined && v !== null && v !== '')
+const num = (v: unknown) => {
+  const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+export function sanitiseWidgetData(raw: unknown): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 30)) {
+    if (PERSONAL_KEY.test(k) || k.length > 40) continue
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
+    else if (typeof v === 'boolean') out[k] = v
+    else if (typeof v === 'string' && v.length <= 120 && !/@/.test(v)) out[k] = v
+  }
+  return out
+}
+
+export function langFromPath(site: WidgetSite, path: string): string | null {
+  if (site === 'adlerrochefort.com') {
+    const m = path.match(/^\/(en|de|es|fr|it|nl|pl|se|dk|il|zh)(\/|$)/)
+    return m ? m[1] : 'pt'
+  }
+  return langOf(site, path)
+}
+
+export function buildWidgetEvent(body: unknown, { userAgent, country }: { userAgent: string; country?: string }): Record<string, unknown> | null {
+  if (!body || typeof body !== 'object') return null
+  const b = body as Record<string, unknown>
+  if (b.action !== 'widget-event' || isBot(userAgent)) return null
+  const site = hostOf(String(b.url ?? '')) as WidgetSite
+  if (!(WIDGET_SITES as readonly string[]).includes(site)) return null
+  const event = String(b.event ?? '') as WidgetEvent
+  if (!(WIDGET_EVENTS as readonly string[]).includes(event)) return null
+  const path = clean(b.path, 300)
+  const data = sanitiseWidgetData(b.data)
+  const priceRaw = num(pick(data, ['amount', 'price', 'value', 'total', 'premium']))
+  const offers = num(pick(data, ['offersCount', 'offers_count', 'offers', 'nbOffers', 'count', 'results']))
+  const pos = num(pick(data, ['position', 'rank', 'index']))
+  const currency = pick(data, ['currency', 'currencyCode', 'currency_code'])
+  const orderRef = event === 'sale_confirmed' ? pick(data, ['orderNumber', 'order_number', 'orderId', 'order_id', 'reference', 'saleId', 'sale_id', 'id']) : undefined
+  return {
+    site,
+    event,
+    visit_id: clean(b.visitId, 80),
+    session_id: clean(b.sessionId, 80),
+    path: path && path.startsWith('/') ? path : null,
+    lang: path ? langFromPath(site, path) : null,
+    country: /^[A-Z]{2}$/.test(country || '') ? country : null,
+    device: deviceOf(userAgent),
+    trip_type: clean(b.tripType, 40) ?? clean(pick(data, ['intent', 'tripType', 'trip_type', 'purpose']), 40),
+    insurer: clean(pick(data, ['insurer', 'insurerName', 'insurer_name', 'provider', 'brand']), 80),
+    price: priceRaw !== null && priceRaw >= 0 && priceRaw < 1_000_000 ? Math.round(priceRaw * 100) / 100 : null,
+    currency: typeof currency === 'string' && /^[a-z]{3}$/i.test(currency) ? currency.toUpperCase() : null,
+    offers_count: offers !== null && offers >= 0 && offers < 1000 ? Math.round(offers) : null,
+    position: pos !== null && pos >= 0 && pos < 1000 ? Math.round(pos) : null,
+    order_ref: orderRef !== undefined ? String(orderRef).slice(0, 80) : null,
+    data,
+  }
+}

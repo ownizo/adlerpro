@@ -53,3 +53,33 @@ test('voyelis.com takes the language from the path', () => {
   assert.equal(de.row.lang, 'de')
   assert.equal(en.row.lang, 'en')
 })
+
+import { buildWidgetEvent, sanitiseWidgetData } from './site-track-shared.ts'
+
+test('widget sale from voyelis.com becomes a widget event row', () => {
+  const r = buildWidgetEvent({ action: 'widget-event', event: 'sale_confirmed', visitId: 'v1', path: '/de/vergleich', url: 'https://voyelis.com/de/vergleich', tripType: 'leisure', data: { amount: '42,50', currency: 'eur', orderNumber: 'HS-1', insurer: 'Chapka', email: 'a@b.c', travellerName: 'X' } }, { userAgent: UA, country: 'DE' })
+  assert.ok(r)
+  assert.equal(r!.site, 'voyelis.com')
+  assert.equal(r!.lang, 'de')
+  assert.equal(r!.price, 42.5)
+  assert.equal(r!.currency, 'EUR')
+  assert.equal(r!.order_ref, 'HS-1')
+  assert.equal(r!.insurer, 'Chapka')
+  assert.equal(r!.trip_type, 'leisure')
+  assert.deepEqual(Object.keys(r!.data as object).sort(), ['amount', 'currency', 'insurer', 'orderNumber'])
+})
+
+test('adlerrochefort.com is accepted for widget events, with the language from the path', () => {
+  const r = buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', path: '/pl/ubezpieczenie-podrozne/', url: 'https://adlerrochefort.com/pl/ubezpieczenie-podrozne/', data: { offersCount: 12 } }, { userAgent: UA })
+  assert.equal(r?.site, 'adlerrochefort.com')
+  assert.equal(r?.lang, 'pl')
+  assert.equal(r?.offers_count, 12)
+  assert.equal(r?.order_ref, null)
+})
+
+test('unknown events, other hosts and bots are dropped; personal-looking values are never kept', () => {
+  assert.equal(buildWidgetEvent({ action: 'widget-event', event: 'hack', url: 'https://voyelis.com/' }, { userAgent: UA }), null)
+  assert.equal(buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', url: 'https://evil.example/' }, { userAgent: UA }), null)
+  assert.equal(buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', url: 'https://voyelis.com/' }, { userAgent: 'curl/8' }), null)
+  assert.deepEqual(sanitiseWidgetData({ note: 'someone@mail.com', phoneNumber: '1', ok: 1 }), { ok: 1 })
+})
