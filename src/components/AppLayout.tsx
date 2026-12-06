@@ -70,7 +70,7 @@ const CARRIER_INTEGRATIONS_ICON = 'M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5
 // Kept as a union rather than folding carrier-integrations into AdminTab:
 // that page is its own route/component, not another case inside the giant
 // /admin tab switch — see admin.tsx's AdminPage/AdminDashboardContent split.
-type AdminRoutePath = '/admin/carrier-integrations' | '/admin/payment-links' | '/admin/expenses' | '/admin/site-visits' | '/admin/today' | '/admin/claude' | '/admin/ai-visibility'
+type AdminRoutePath = '/admin/ai-requests' | '/admin/carrier-integrations' | '/admin/payment-links' | '/admin/expenses' | '/admin/site-visits' | '/admin/today' | '/admin/claude' | '/admin/ai-visibility'
 type AdminNavItem = { label: string; tab: AdminTab } | { label: string; to: AdminRoutePath }
 
 // Backoffice information architecture — flat groups, no collapsible parent
@@ -82,6 +82,7 @@ const ADMIN_NAV_GROUPS: Array<{ label: string; items: AdminNavItem[] }> = [
   { label: 'Overview', items: [{ label: 'Today', to: '/admin/today' }, { label: 'Dashboard', tab: 'dashboard' }] },
   { label: 'Sales', items: [
     { label: 'Pipeline', tab: 'sales' },
+    { label: 'Pedidos IA', to: '/admin/ai-requests' },
     { label: 'Tasks', tab: 'tasks' },
   ] },
   { label: 'Clients', items: [
@@ -114,6 +115,7 @@ const ADMIN_NAV_GROUPS: Array<{ label: string; items: AdminNavItem[] }> = [
 // no backend/routing change, just a label lookup for the same AdminTab.
 const ROUTE_CRUMBS: Record<string, [string, string]> = {
   '/admin/today': ['Overview', 'Today'],
+  '/admin/ai-requests': ['Sales', 'Pedidos IA'],
   '/admin/payment-links': ['Finance', 'Payment Link'],
   '/admin/expenses': ['Finance', 'Expenses'],
   '/admin/site-visits': ['Growth', 'Site visits'],

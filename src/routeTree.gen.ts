@@ -49,6 +49,7 @@ import { Route as AdminExpensesRouteImport } from './routes/admin.expenses'
 import { Route as AdminClaudeRouteImport } from './routes/admin.claude'
 import { Route as AdminCarrierIntegrationsRouteImport } from './routes/admin.carrier-integrations'
 import { Route as AdminAiVisibilityRouteImport } from './routes/admin.ai-visibility'
+import { Route as AdminAiRequestsRouteImport } from './routes/admin.ai-requests'
 import { Route as AdminCarrierIntegrationsImportRouteImport } from './routes/admin.carrier-integrations.import'
 import { Route as AdminCarrierIntegrationsRunsIdRouteImport } from './routes/admin.carrier-integrations.runs.$id'
 
@@ -253,6 +254,11 @@ const AdminAiVisibilityRoute = AdminAiVisibilityRouteImport.update({
   path: '/ai-visibility',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAiRequestsRoute = AdminAiRequestsRouteImport.update({
+  id: '/ai-requests',
+  path: '/ai-requests',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminCarrierIntegrationsImportRoute =
   AdminCarrierIntegrationsImportRouteImport.update({
     id: '/import',
@@ -280,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/quotes-comparison': typeof QuotesComparisonRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/admin/ai-requests': typeof AdminAiRequestsRoute
   '/admin/ai-visibility': typeof AdminAiVisibilityRoute
   '/admin/carrier-integrations': typeof AdminCarrierIntegrationsRouteWithChildren
   '/admin/claude': typeof AdminClaudeRoute
@@ -324,6 +331,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/quotes-comparison': typeof QuotesComparisonRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/admin/ai-requests': typeof AdminAiRequestsRoute
   '/admin/ai-visibility': typeof AdminAiVisibilityRoute
   '/admin/carrier-integrations': typeof AdminCarrierIntegrationsRouteWithChildren
   '/admin/claude': typeof AdminClaudeRoute
@@ -369,6 +377,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/quotes-comparison': typeof QuotesComparisonRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/admin/ai-requests': typeof AdminAiRequestsRoute
   '/admin/ai-visibility': typeof AdminAiVisibilityRoute
   '/admin/carrier-integrations': typeof AdminCarrierIntegrationsRouteWithChildren
   '/admin/claude': typeof AdminClaudeRoute
@@ -415,6 +424,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/quotes-comparison'
     | '/terms-and-conditions'
+    | '/admin/ai-requests'
     | '/admin/ai-visibility'
     | '/admin/carrier-integrations'
     | '/admin/claude'
@@ -459,6 +469,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/quotes-comparison'
     | '/terms-and-conditions'
+    | '/admin/ai-requests'
     | '/admin/ai-visibility'
     | '/admin/carrier-integrations'
     | '/admin/claude'
@@ -503,6 +514,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/quotes-comparison'
     | '/terms-and-conditions'
+    | '/admin/ai-requests'
     | '/admin/ai-visibility'
     | '/admin/carrier-integrations'
     | '/admin/claude'
@@ -852,6 +864,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAiVisibilityRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/ai-requests': {
+      id: '/admin/ai-requests'
+      path: '/ai-requests'
+      fullPath: '/admin/ai-requests'
+      preLoaderRoute: typeof AdminAiRequestsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/carrier-integrations/import': {
       id: '/admin/carrier-integrations/import'
       path: '/import'
@@ -886,6 +905,7 @@ const AdminCarrierIntegrationsRouteWithChildren =
   )
 
 interface AdminRouteChildren {
+  AdminAiRequestsRoute: typeof AdminAiRequestsRoute
   AdminAiVisibilityRoute: typeof AdminAiVisibilityRoute
   AdminCarrierIntegrationsRoute: typeof AdminCarrierIntegrationsRouteWithChildren
   AdminClaudeRoute: typeof AdminClaudeRoute
@@ -896,6 +916,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAiRequestsRoute: AdminAiRequestsRoute,
   AdminAiVisibilityRoute: AdminAiVisibilityRoute,
   AdminCarrierIntegrationsRoute: AdminCarrierIntegrationsRouteWithChildren,
   AdminClaudeRoute: AdminClaudeRoute,

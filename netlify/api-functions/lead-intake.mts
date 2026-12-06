@@ -35,6 +35,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   health: 'saúde', 'international-health': 'saúde internacional', home: 'habitação', auto: 'automóvel', tvde: 'TVDE', life: 'vida',
   'professional-liability': 'RC profissional', 'event-liability': 'RC eventos', 'private-clients': 'private clients', general: 'pedido geral',
   'insurance-review': 'revisão de seguros', 'fiscal-representation': 'representação fiscal',
+  'classic-car': 'automóveis clássicos', 'high-value-car': 'automóvel de alto valor', jewellery: 'joias e relógios', 'rent-guarantee': 'perda de rendas',
 }
 
 const MAX_BODY_BYTES = 16 * 1024 // generoso para o payload allowlisted; corta lixo/abuso cedo
