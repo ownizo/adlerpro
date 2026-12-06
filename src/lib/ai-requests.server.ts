@@ -9,6 +9,7 @@ export async function listAiRequests(): Promise<AiRequest[]> {
     .from('quote_requests')
     .select(COLUMNS)
     .eq('origem', 'mcp')
+    .eq('teste', false)
     .order('created_at', { ascending: false })
     .limit(500)
   if (error) throw new Error(`Não foi possível carregar os pedidos: ${error.message}`)
