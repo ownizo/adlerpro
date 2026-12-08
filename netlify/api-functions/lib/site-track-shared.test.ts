@@ -83,3 +83,22 @@ test('unknown events, other hosts and bots are dropped; personal-looking values 
   assert.equal(buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', url: 'https://voyelis.com/' }, { userAgent: 'curl/8' }), null)
   assert.deepEqual(sanitiseWidgetData({ note: 'someone@mail.com', phoneNumber: '1', ok: 1 }), { ok: 1 })
 })
+
+test('pridefly.com takes the language from the path prefix', () => {
+  const es = buildTrackedVisit({ action: 'visit-start', visitId: 'p1', path: '/es/comparar', url: 'https://pridefly.com/es/comparar', referrer: '' }, { userAgent: UA, country: 'ES' })
+  const root = buildTrackedVisit({ action: 'visit-start', visitId: 'p2', path: '/', url: 'https://pridefly.com/', referrer: '' }, { userAgent: UA, country: 'GB' })
+  assert.equal(es?.kind, 'start')
+  if (es?.kind !== 'start' || root?.kind !== 'start') return
+  assert.equal(es.row.site, 'pridefly.com')
+  assert.equal(es.row.lang, 'es')
+  assert.equal(root.row.lang, 'en')
+})
+
+test('widget comparison from pridefly.com becomes a widget event row', () => {
+  const r = buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', visitId: 'p3', sessionId: null, path: '/de/vergleich', url: 'https://pridefly.com/de/vergleich', tripType: 'forTourism', data: { offersCount: 12 } }, { userAgent: UA, country: 'DE' })
+  assert.ok(r)
+  assert.equal(r!.site, 'pridefly.com')
+  assert.equal(r!.lang, 'de')
+  assert.equal(r!.offers_count, 12)
+  assert.equal(r!.trip_type, 'forTourism')
+})
