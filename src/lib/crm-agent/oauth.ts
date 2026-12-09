@@ -1,5 +1,5 @@
 // OAuth 2.1 (authorization code + PKCE, dynamic client registration) for the
-// Claude CRM connector. Only Claude's redirect URIs can register, and only a
+// Claude CRM connector and Grok. Only Claude's and Grok's redirect URIs can register, and only a
 // signed-in backoffice admin can approve a connection.
 
 import { sb, sha256, randomToken, pkceS256 } from './core.ts'
@@ -8,11 +8,15 @@ export const ACCESS_TTL_S = 3600
 export const REFRESH_TTL_S = 90 * 24 * 3600
 const CODE_TTL_S = 300
 
-/** Redirect URIs Claude uses (hosted apps + Claude Code loopback). */
+/** Redirect URIs Claude and Grok use (hosted apps + Claude Code loopback). */
 export function isAllowedRedirect(uri: string): boolean {
   let u: URL
   try { u = new URL(uri) } catch { return false }
+  // Claude
   if (u.protocol === 'https:' && (u.host === 'claude.ai' || u.host === 'claude.com') && u.pathname === '/api/mcp/auth_callback') return true
+  // Grok (web)
+  if (u.protocol === 'https:' && u.host === 'grok.com' && u.pathname.replace(/\/$/, '') === '/connectors-oauth-exchange-code') return true
+  // localhost (Claude Code, etc.)
   if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1') && u.pathname === '/callback') return true
   return false
 }
