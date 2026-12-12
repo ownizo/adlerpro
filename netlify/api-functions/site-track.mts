@@ -4,7 +4,7 @@ import { buildTrackedVisit, buildWidgetEvent, WIDGET_SITES } from './lib/site-tr
 
 // -----------------------------------------------------------------------------
 // /api/site-track — contador de visitas sem cookies para os outros sites do
-// grupo (hoje: viagemgarantida.com, guardemar.com, voyelis.com e pridefly.com). Grava em public.site_visits com a coluna
+// grupo (hoje: viagemgarantida.com, guardemar.com, voyelis.com, pridefly.com e billionpearl.com). Grava em public.site_visits com a coluna
 // `site`, que o módulo Site visits do admin filtra.
 //
 // O adlerrochefort.com continua a usar o seu próprio /api/metrics/track para as visitas,

@@ -14,7 +14,7 @@ export const Route = createFileRoute('/admin/site-visits')({
 const PERIODS = [1, 7, 30, 90] as const
 const PERIOD_LABEL: Record<number, string> = { 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 3 months' }
 const TOP = 5
-const SITE_LABEL: Record<SiteKey, string> = { 'adlerrochefort.com': 'Adler & Rochefort', 'viagemgarantida.com': 'Viagem Garantida', 'guardemar.com': 'Guardemar', 'voyelis.com': 'Voyelis', 'pridefly.com': 'PrideFly' }
+const SITE_LABEL: Record<SiteKey, string> = { 'adlerrochefort.com': 'Adler & Rochefort', 'viagemgarantida.com': 'Viagem Garantida', 'guardemar.com': 'Guardemar', 'voyelis.com': 'Voyelis', 'pridefly.com': 'PrideFly', 'billionpearl.com': 'BillionPearl' }
 const SITE_STORAGE = 'admin-site-visits-site'
 
 function initialSite(): SiteKey {
@@ -62,7 +62,7 @@ function dayLabel(iso: string) {
 }
 
 // Sites with the HelloSafe travel comparator on their pages (Guardemar has none).
-const HAS_COMPARATOR: Record<SiteKey, boolean> = { 'adlerrochefort.com': true, 'viagemgarantida.com': true, 'guardemar.com': false, 'voyelis.com': true, 'pridefly.com': true }
+const HAS_COMPARATOR: Record<SiteKey, boolean> = { 'adlerrochefort.com': true, 'viagemgarantida.com': true, 'guardemar.com': false, 'voyelis.com': true, 'pridefly.com': true, 'billionpearl.com': true }
 
 function pct(part: number, whole: number) {
   return whole ? `${((part / whole) * 100).toFixed(1)}%` : '—'

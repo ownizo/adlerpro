@@ -102,3 +102,18 @@ test('widget comparison from pridefly.com becomes a widget event row', () => {
   assert.equal(r!.offers_count, 12)
   assert.equal(r!.trip_type, 'forTourism')
 })
+
+test('billionpearl.com: English at the root, Spanish under /es, widget events accepted', () => {
+  const es = buildTrackedVisit({ action: 'visit-start', visitId: 'b1', path: '/es/destinos/', url: 'https://billionpearl.com/es/destinos/', referrer: 'https://www.google.com/' }, { userAgent: UA, country: 'ES' })
+  const en = buildTrackedVisit({ action: 'visit-start', visitId: 'b2', path: '/estates/', url: 'https://billionpearl.com/estates/', referrer: '' }, { userAgent: UA, country: 'US' })
+  assert.equal(es?.kind, 'start')
+  if (es?.kind !== 'start' || en?.kind !== 'start') return
+  assert.equal(es.row.site, 'billionpearl.com')
+  assert.equal(es.row.lang, 'es')
+  assert.equal(es.row.medium, 'organic')
+  assert.equal(en.row.lang, 'en')
+  const w = buildWidgetEvent({ action: 'widget-event', event: 'offer_clicked', visitId: 'b3', sessionId: null, path: '/es/', url: 'https://billionpearl.com/es/', tripType: 'forTourism', data: { insurer: 'AXA' } }, { userAgent: UA, country: 'MX' })
+  assert.equal(w!.site, 'billionpearl.com')
+  assert.equal(w!.lang, 'es')
+  assert.equal(w!.insurer, 'AXA')
+})

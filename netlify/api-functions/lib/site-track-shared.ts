@@ -1,25 +1,28 @@
 // Turns a beacon from viagemgarantida.com (src/components/VisitTracker.astro in
 // ownizo/viagem-garantida), guardemar.com (src/components/site-visit-counter.tsx in
 // ownizo/guardemar_site), voyelis.com (src/components/VisitTracker.astro in
-// ownizo/voyelis) or pridefly.com (src/components/VisitTracker.astro in ownizo/pridefly) into a public.site_visits row with site = the host.
+// ownizo/voyelis), pridefly.com (src/components/VisitTracker.astro in ownizo/pridefly) or
+// billionpearl.com (assets/visit-tracker.js in ownizo/billionpearl) into a public.site_visits row with site = the host.
 //
 // Same rules as the adlerrochefort.com counter (ownizo/adlerrochefort,
 // netlify/functions/lib/site-visit.mjs): nothing personal is kept — no IP, no
 // user-agent string. The user agent is only read to drop bots and classify the
 // device; the country comes from Netlify's geolocation.
 
-export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'pridefly.com'] as const
+export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'pridefly.com', 'billionpearl.com'] as const
 
 // Main language of each site (Guardemar is in British English, Viagem Garantida in Portuguese).
 // Voyelis is multilingual: English at the root, /de, /fr and /es for the other languages.
 // PrideFly has every language under a prefix (/pt, /en, /es, /fr, /de); the root is a language chooser (counted as English).
-const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'pridefly.com': 'en' }
+// BillionPearl is English at the root and Spanish under /es.
+const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'pridefly.com': 'en', 'billionpearl.com': 'en' }
 
 export function langOf(site: TrackedSite, path: string) {
   if (site === 'voyelis.com') {
     const m = path.match(/^\/(de|fr|es)(\/|$)/)
     if (m) return m[1]
   }
+  if (site === 'billionpearl.com' && /^\/es(\/|$)/.test(path)) return 'es'
   if (site === 'pridefly.com') {
     const m = path.match(/^\/(pt|en|es|fr|de)(\/|$)/)
     if (m) return m[1]
