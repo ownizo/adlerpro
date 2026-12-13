@@ -117,3 +117,14 @@ test('billionpearl.com: English at the root, Spanish under /es, widget events ac
   assert.equal(w!.lang, 'es')
   assert.equal(w!.insurer, 'AXA')
 })
+
+test('staysutra.com: Spanish, www accepted, deploy previews ignored', () => {
+  const v = buildTrackedVisit({ action: 'visit-start', visitId: 's1', path: '/guias/', url: 'https://www.staysutra.com/guias/?utm_source=instagram&utm_medium=social', referrer: '' }, { userAgent: UA, country: 'ES' })
+  assert.equal(v?.kind, 'start')
+  if (v?.kind !== 'start') return
+  assert.equal(v.row.site, 'staysutra.com')
+  assert.equal(v.row.lang, 'es')
+  assert.equal(v.row.source, 'instagram')
+  const preview = buildTrackedVisit({ action: 'visit-start', visitId: 's2', path: '/', url: 'https://deploy-preview-3--staysutra.netlify.app/', referrer: '' }, { userAgent: UA, country: 'ES' })
+  assert.equal(preview, null)
+})
