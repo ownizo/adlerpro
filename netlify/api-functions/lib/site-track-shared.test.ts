@@ -128,3 +128,17 @@ test('staysutra.com: Spanish, www accepted, deploy previews ignored', () => {
   const preview = buildTrackedVisit({ action: 'visit-start', visitId: 's2', path: '/', url: 'https://deploy-preview-3--staysutra.netlify.app/', referrer: '' }, { userAgent: UA, country: 'ES' })
   assert.equal(preview, null)
 })
+
+test('disordia.com: English, widget events accepted, deploy previews ignored', () => {
+  const v = buildTrackedVisit({ action: 'visit-start', visitId: 'd1', path: '/compare', url: 'https://disordia.com/compare?utm_source=chatgpt.com', referrer: '' }, { userAgent: UA, country: 'US' })
+  assert.ok(v && v.kind === 'start')
+  if (v.kind !== 'start') return
+  assert.equal(v.row.site, 'disordia.com')
+  assert.equal(v.row.lang, 'en')
+  assert.equal(v.row.medium, 'ai-assistant')
+  const w = buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', visitId: 'd2', sessionId: null, path: '/', url: 'https://disordia.com/', tripType: 'forTourism', data: { offersCount: 7 } }, { userAgent: UA, country: 'US' })
+  assert.equal(w!.site, 'disordia.com')
+  assert.equal(w!.offers_count, 7)
+  const preview = buildTrackedVisit({ action: 'visit-start', visitId: 'd3', path: '/', url: 'https://main--disordia.netlify.app/', referrer: '' }, { userAgent: UA, country: 'US' })
+  assert.equal(preview, null)
+})

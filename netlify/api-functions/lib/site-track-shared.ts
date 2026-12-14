@@ -3,21 +3,23 @@
 // ownizo/guardemar_site), voyelis.com (src/components/VisitTracker.astro in
 // ownizo/voyelis), pridefly.com (src/components/VisitTracker.astro in ownizo/pridefly) or
 // billionpearl.com (assets/visit-tracker.js in ownizo/billionpearl) or
-// staysutra.com (src/components/site-visit-counter.tsx in ownizo/staysutra) into a public.site_visits row with site = the host.
+// staysutra.com (src/components/site-visit-counter.tsx in ownizo/staysutra) or
+// disordia.com (src/components/visit-tracker.tsx in ownizo/disordia) into a public.site_visits row with site = the host.
 //
 // Same rules as the adlerrochefort.com counter (ownizo/adlerrochefort,
 // netlify/functions/lib/site-visit.mjs): nothing personal is kept — no IP, no
 // user-agent string. The user agent is only read to drop bots and classify the
 // device; the country comes from Netlify's geolocation.
 
-export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'pridefly.com', 'billionpearl.com', 'staysutra.com'] as const
+export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'pridefly.com', 'billionpearl.com', 'staysutra.com', 'disordia.com'] as const
 
 // Main language of each site (Guardemar is in British English, Viagem Garantida in Portuguese).
 // Voyelis is multilingual: English at the root, /de, /fr and /es for the other languages.
 // PrideFly has every language under a prefix (/pt, /en, /es, /fr, /de); the root is a language chooser (counted as English).
 // BillionPearl is English at the root and Spanish under /es.
 // Stay Sutra is in Spanish (with English alongside on the same pages, no language prefix).
-const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'pridefly.com': 'en', 'billionpearl.com': 'en', 'staysutra.com': 'es' }
+// Disordia is in English only (US travellers).
+const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'pridefly.com': 'en', 'billionpearl.com': 'en', 'staysutra.com': 'es', 'disordia.com': 'en' }
 
 export function langOf(site: TrackedSite, path: string) {
   if (site === 'voyelis.com') {
