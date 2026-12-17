@@ -84,40 +84,6 @@ test('unknown events, other hosts and bots are dropped; personal-looking values 
   assert.deepEqual(sanitiseWidgetData({ note: 'someone@mail.com', phoneNumber: '1', ok: 1 }), { ok: 1 })
 })
 
-test('pridefly.com takes the language from the path prefix', () => {
-  const es = buildTrackedVisit({ action: 'visit-start', visitId: 'p1', path: '/es/comparar', url: 'https://pridefly.com/es/comparar', referrer: '' }, { userAgent: UA, country: 'ES' })
-  const root = buildTrackedVisit({ action: 'visit-start', visitId: 'p2', path: '/', url: 'https://pridefly.com/', referrer: '' }, { userAgent: UA, country: 'GB' })
-  assert.equal(es?.kind, 'start')
-  if (es?.kind !== 'start' || root?.kind !== 'start') return
-  assert.equal(es.row.site, 'pridefly.com')
-  assert.equal(es.row.lang, 'es')
-  assert.equal(root.row.lang, 'en')
-})
-
-test('widget comparison from pridefly.com becomes a widget event row', () => {
-  const r = buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', visitId: 'p3', sessionId: null, path: '/de/vergleich', url: 'https://pridefly.com/de/vergleich', tripType: 'forTourism', data: { offersCount: 12 } }, { userAgent: UA, country: 'DE' })
-  assert.ok(r)
-  assert.equal(r!.site, 'pridefly.com')
-  assert.equal(r!.lang, 'de')
-  assert.equal(r!.offers_count, 12)
-  assert.equal(r!.trip_type, 'forTourism')
-})
-
-test('billionpearl.com: English at the root, Spanish under /es, widget events accepted', () => {
-  const es = buildTrackedVisit({ action: 'visit-start', visitId: 'b1', path: '/es/destinos/', url: 'https://billionpearl.com/es/destinos/', referrer: 'https://www.google.com/' }, { userAgent: UA, country: 'ES' })
-  const en = buildTrackedVisit({ action: 'visit-start', visitId: 'b2', path: '/estates/', url: 'https://billionpearl.com/estates/', referrer: '' }, { userAgent: UA, country: 'US' })
-  assert.equal(es?.kind, 'start')
-  if (es?.kind !== 'start' || en?.kind !== 'start') return
-  assert.equal(es.row.site, 'billionpearl.com')
-  assert.equal(es.row.lang, 'es')
-  assert.equal(es.row.medium, 'organic')
-  assert.equal(en.row.lang, 'en')
-  const w = buildWidgetEvent({ action: 'widget-event', event: 'offer_clicked', visitId: 'b3', sessionId: null, path: '/es/', url: 'https://billionpearl.com/es/', tripType: 'forTourism', data: { insurer: 'AXA' } }, { userAgent: UA, country: 'MX' })
-  assert.equal(w!.site, 'billionpearl.com')
-  assert.equal(w!.lang, 'es')
-  assert.equal(w!.insurer, 'AXA')
-})
-
 test('staysutra.com: Spanish, www accepted, deploy previews ignored', () => {
   const v = buildTrackedVisit({ action: 'visit-start', visitId: 's1', path: '/guias/', url: 'https://www.staysutra.com/guias/?utm_source=instagram&utm_medium=social', referrer: '' }, { userAgent: UA, country: 'ES' })
   assert.equal(v?.kind, 'start')
@@ -141,4 +107,11 @@ test('disordia.com: English, widget events accepted, deploy previews ignored', (
   assert.equal(w!.offers_count, 7)
   const preview = buildTrackedVisit({ action: 'visit-start', visitId: 'd3', path: '/', url: 'https://main--disordia.netlify.app/', referrer: '' }, { userAgent: UA, country: 'US' })
   assert.equal(preview, null)
+})
+
+test('pridefly.com and billionpearl.com are no longer tracked (projects removed in Dec. 2026)', () => {
+  for (const host of ['pridefly.com', 'billionpearl.com']) {
+    assert.equal(buildTrackedVisit({ action: 'visit-start', visitId: 'x', path: '/', url: `https://${host}/`, referrer: '' }, { userAgent: UA, country: 'PT' }), null)
+    assert.equal(buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', visitId: 'x', sessionId: null, path: '/', url: `https://${host}/`, tripType: 'forTourism', data: {} }, { userAgent: UA, country: 'PT' }), null)
+  }
 })

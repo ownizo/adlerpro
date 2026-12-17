@@ -1,8 +1,7 @@
 // Turns a beacon from viagemgarantida.com (src/components/VisitTracker.astro in
 // ownizo/viagem-garantida), guardemar.com (src/components/site-visit-counter.tsx in
 // ownizo/guardemar_site), voyelis.com (src/components/VisitTracker.astro in
-// ownizo/voyelis), pridefly.com (src/components/VisitTracker.astro in ownizo/pridefly) or
-// billionpearl.com (assets/visit-tracker.js in ownizo/billionpearl) or
+// ownizo/voyelis) or
 // staysutra.com (src/components/site-visit-counter.tsx in ownizo/staysutra) or
 // disordia.com (src/components/visit-tracker.tsx in ownizo/disordia) into a public.site_visits row with site = the host.
 //
@@ -11,24 +10,17 @@
 // user-agent string. The user agent is only read to drop bots and classify the
 // device; the country comes from Netlify's geolocation.
 
-export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'pridefly.com', 'billionpearl.com', 'staysutra.com', 'disordia.com'] as const
+export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'staysutra.com', 'disordia.com'] as const
 
 // Main language of each site (Guardemar is in British English, Viagem Garantida in Portuguese).
 // Voyelis is multilingual: English at the root, /de, /fr and /es for the other languages.
-// PrideFly has every language under a prefix (/pt, /en, /es, /fr, /de); the root is a language chooser (counted as English).
-// BillionPearl is English at the root and Spanish under /es.
 // Stay Sutra is in Spanish (with English alongside on the same pages, no language prefix).
 // Disordia is in English only (US travellers).
-const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'pridefly.com': 'en', 'billionpearl.com': 'en', 'staysutra.com': 'es', 'disordia.com': 'en' }
+const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'staysutra.com': 'es', 'disordia.com': 'en' }
 
 export function langOf(site: TrackedSite, path: string) {
   if (site === 'voyelis.com') {
     const m = path.match(/^\/(de|fr|es)(\/|$)/)
-    if (m) return m[1]
-  }
-  if (site === 'billionpearl.com' && /^\/es(\/|$)/.test(path)) return 'es'
-  if (site === 'pridefly.com') {
-    const m = path.match(/^\/(pt|en|es|fr|de)(\/|$)/)
     if (m) return m[1]
   }
   return SITE_LANG[site]
