@@ -146,7 +146,8 @@ export function buildTrackedVisit(body: unknown, { userAgent, country }: { userA
 
 export const WIDGET_SITES = ['adlerrochefort.com', ...TRACKED_SITES] as const
 export type WidgetSite = (typeof WIDGET_SITES)[number]
-export const WIDGET_EVENTS = ['quote_viewed', 'offer_clicked', 'sale_confirmed'] as const
+// experience_clicked = click through to book an activity on Viator (disordia.com); data: destination, origin, product.
+export const WIDGET_EVENTS = ['quote_viewed', 'offer_clicked', 'sale_confirmed', 'experience_clicked'] as const
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number]
 
 // Keys that could carry personal data are never stored, whatever the widget sends.

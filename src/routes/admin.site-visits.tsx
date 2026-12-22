@@ -64,6 +64,9 @@ function dayLabel(iso: string) {
 // Sites with the HelloSafe travel comparator on their pages (Guardemar has none).
 const HAS_COMPARATOR: Record<SiteKey, boolean> = { 'adlerrochefort.com': true, 'viagemgarantida.com': true, 'guardemar.com': false, 'voyelis.com': true, 'staysutra.com': false, 'disordia.com': true }
 
+// Sites that send clicks through to Viator (tours and tickets).
+const HAS_EXPERIENCES: Partial<Record<SiteKey, boolean>> = { 'disordia.com': true }
+
 function pct(part: number, whole: number) {
   return whole ? `${((part / whole) * 100).toFixed(1)}%` : '—'
 }
@@ -194,12 +197,13 @@ function SiteVisitsPage() {
         </section>
 
         {HAS_COMPARATOR[data.site] && <ComparatorSection data={data} scope={scope} />}
+        {HAS_EXPERIENCES[data.site] && <ExperiencesSection data={data} scope={scope} />}
 
         {!isToday && <section className="admin-panel" aria-labelledby="sv-days">
           <div className="admin-panel-head"><h2 id="sv-days" className="admin-panel-title">By day</h2></div>
           <div className="admin-table-wrap overflow-x-auto">
             <table className="admin-table w-full">
-              <thead><tr><th>Day</th><th className="w-[40%]">Visits</th><th>Pages</th><th>From Google</th><th>From AI</th>{data.hasLeads && <th>Leads</th>}{HAS_COMPARATOR[data.site] && <><th>Comparisons</th><th>Sales</th></>}</tr></thead>
+              <thead><tr><th>Day</th><th className="w-[40%]">Visits</th><th>Pages</th><th>From Google</th><th>From AI</th>{data.hasLeads && <th>Leads</th>}{HAS_COMPARATOR[data.site] && <><th>Comparisons</th><th>Sales</th></>}{HAS_EXPERIENCES[data.site] && <th>Viator clicks</th>}</tr></thead>
               <tbody>
                 {[...data.days].reverse().map((d) => <tr key={d.date}
                   className={`sv-day-row ${data.focusDay === d.date ? 'is-selected' : ''}`}
@@ -219,6 +223,7 @@ function SiteVisitsPage() {
                   <td className="tabular-nums">{d.fromAi}</td>
                   {data.hasLeads && <td className="tabular-nums">{d.leads ? <strong>{d.leads}</strong> : 0}</td>}
                   {HAS_COMPARATOR[data.site] && <><td className="tabular-nums">{d.quotes}</td><td className="tabular-nums">{d.sales ? <strong>{d.sales}</strong> : 0}</td></>}
+                  {HAS_EXPERIENCES[data.site] && <td className="tabular-nums">{d.experiences ? <strong>{d.experiences}</strong> : 0}</td>}
                 </tr>)}
               </tbody>
             </table>
@@ -273,6 +278,40 @@ function SiteVisitsPage() {
   </AppLayout>
 }
 
+
+/** Clicks through to Viator, by destination and by the page of the site that led there. */
+function ExperiencesSection({ data, scope }: { data: SiteVisitsSummary; scope: string }) {
+  const x = data.experiences
+  return <section className="space-y-4" aria-labelledby="sv-experiences">
+    <div>
+      <h2 id="sv-experiences" className="admin-panel-title">Tours and tickets (Viator) · {scope}</h2>
+      <p className="text-xs text-[var(--admin-muted)]">Clicks on the button that opens Viator. Bookings and commissions are in the Viator partner account, where the campaign has the same name as the origin below.</p>
+    </div>
+    <section className="admin-kpi-grid" aria-label="Viator clicks">
+      <div className="admin-kpi-card admin-kpi-card--strong">
+        <p className="admin-kpi-label">Viator clicks</p>
+        <p className="admin-kpi-value">{x.clicks}</p>
+        <p className="admin-kpi-note">{x.visits} visits clicked · {pct(x.visits, data.totals.visits)} of visits</p>
+      </div>
+    </section>
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section className="admin-panel" aria-labelledby="sv-xp-dest">
+        <div className="admin-panel-head"><h2 id="sv-xp-dest" className="admin-panel-title">By city</h2></div>
+        <table className="admin-table w-full">
+          <thead><tr><th>City or region</th><th className="text-right">Clicks</th></tr></thead>
+          <tbody><TopRows key={`xd${scope}`} items={x.destinations} render={(r) => <tr key={r.label}><td>{r.label}</td><td className="text-right tabular-nums">{r.clicks}</td></tr>} /></tbody>
+        </table>
+      </section>
+      <section className="admin-panel" aria-labelledby="sv-xp-origin">
+        <div className="admin-panel-head"><h2 id="sv-xp-origin" className="admin-panel-title">By origin on the site</h2></div>
+        <table className="admin-table w-full">
+          <thead><tr><th>City page and section, or article</th><th className="text-right">Clicks</th></tr></thead>
+          <tbody><TopRows key={`xo${scope}`} items={x.origins} render={(r) => <tr key={r.label}><td>{r.label}</td><td className="text-right tabular-nums">{r.clicks}</td></tr>} /></tbody>
+        </table>
+      </section>
+    </div>
+  </section>
+}
 
 /** HelloSafe travel comparator: visits → comparisons → offer clicks → sales, for the selected site and period. */
 function ComparatorSection({ data, scope }: { data: SiteVisitsSummary; scope: string }) {
