@@ -65,7 +65,7 @@ function dayLabel(iso: string) {
 const HAS_COMPARATOR: Record<SiteKey, boolean> = { 'adlerrochefort.com': true, 'viagemgarantida.com': true, 'guardemar.com': false, 'voyelis.com': true, 'staysutra.com': false, 'disordia.com': true }
 
 // Sites that send clicks through to Viator (tours and tickets).
-const HAS_EXPERIENCES: Partial<Record<SiteKey, boolean>> = { 'disordia.com': true }
+const HAS_EXPERIENCES: Partial<Record<SiteKey, boolean>> = { 'disordia.com': true, 'voyelis.com': true }
 
 function pct(part: number, whole: number) {
   return whole ? `${((part / whole) * 100).toFixed(1)}%` : '—'
@@ -285,7 +285,7 @@ function ExperiencesSection({ data, scope }: { data: SiteVisitsSummary; scope: s
   return <section className="space-y-4" aria-labelledby="sv-experiences">
     <div>
       <h2 id="sv-experiences" className="admin-panel-title">Tours and tickets (Viator) · {scope}</h2>
-      <p className="text-xs text-[var(--admin-muted)]">Clicks on the button that opens Viator. Bookings and commissions are in the Viator partner account, where the campaign has the same name as the origin below.</p>
+      <p className="text-xs text-[var(--admin-muted)]">Clicks on the button that opens Viator. Bookings and commissions are in the Viator partner account{data.site === 'disordia.com' ? ', where the campaign has the same name as the origin below' : ''}.</p>
     </div>
     <section className="admin-kpi-grid" aria-label="Viator clicks">
       <div className="admin-kpi-card admin-kpi-card--strong">
@@ -305,7 +305,7 @@ function ExperiencesSection({ data, scope }: { data: SiteVisitsSummary; scope: s
       <section className="admin-panel" aria-labelledby="sv-xp-origin">
         <div className="admin-panel-head"><h2 id="sv-xp-origin" className="admin-panel-title">By origin on the site</h2></div>
         <table className="admin-table w-full">
-          <thead><tr><th>City page and section, or article</th><th className="text-right">Clicks</th></tr></thead>
+          <thead><tr><th>{data.site === 'disordia.com' ? 'City page and section, or article' : 'Page that led to the activities'}</th><th className="text-right">Clicks</th></tr></thead>
           <tbody><TopRows key={`xo${scope}`} items={x.origins} render={(r) => <tr key={r.label}><td>{r.label}</td><td className="text-right tabular-nums">{r.clicks}</td></tr>} /></tbody>
         </table>
       </section>

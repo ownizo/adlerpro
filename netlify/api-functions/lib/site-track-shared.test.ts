@@ -122,3 +122,10 @@ test('experience_clicked keeps destination, origin and product', () => {
   assert.deepEqual(r!.data, { destination: 'Lisbon', origin: 'lisbon-food', product: '5383GOURMET' })
   assert.equal(r!.price, null)
 })
+
+test('voyelis.com: a click through to Viator is accepted', () => {
+  const r = buildWidgetEvent({ action: 'widget-event', event: 'experience_clicked', visitId: 'x2', sessionId: null, path: '/fr/activites', url: 'https://voyelis.com/fr/activites?p=5383GOURMET', data: { destination: 'Lisbon', origin: '/fr/guides/x', product: '5383GOURMET' } }, { userAgent: UA, country: 'FR' })
+  assert.equal(r!.site, 'voyelis.com')
+  assert.equal(r!.event, 'experience_clicked')
+  assert.deepEqual(r!.data, { destination: 'Lisbon', origin: '/fr/guides/x', product: '5383GOURMET' })
+})
