@@ -24,12 +24,12 @@ export type SiteVisitRow = {
   duration_seconds: number | null
 }
 
-export type DayStat = { date: string; pageViews: number; visits: number; fromGoogle: number; fromAi: number; leads: number; quotes: number; sales: number }
+export type DayStat = { date: string; pageViews: number; visits: number; fromGoogle: number; fromAi: number; leads: number; quotes: number; sales: number; experiences: number }
 
 // HelloSafe comparator (widget) events, from public.site_widget_events (written by /api/site-track).
 export type WidgetEventRow = {
   created_at: string
-  event: 'quote_viewed' | 'offer_clicked' | 'sale_confirmed'
+  event: 'quote_viewed' | 'offer_clicked' | 'sale_confirmed' | 'experience_clicked'
   visit_id: string | null
   session_id: string | null
   path: string | null
@@ -38,6 +38,15 @@ export type WidgetEventRow = {
   insurer: string | null
   price: number | string | null
   currency: string | null
+  data?: Record<string, unknown> | null
+}
+
+// Clicks through to book on Viator (event experience_clicked).
+export type ExperiencesSummary = {
+  clicks: number
+  visits: number
+  destinations: Array<{ label: string; clicks: number }>
+  origins: Array<{ label: string; clicks: number }>
 }
 
 export type ComparatorSummary = {
@@ -60,6 +69,7 @@ export type SiteVisitsSummary = {
   site: SiteKey
   hasLeads: boolean
   comparator: ComparatorSummary
+  experiences: ExperiencesSummary
 }
 
 const TZ = 'Europe/Lisbon'
@@ -114,14 +124,14 @@ function top<T>(map: Map<string, T>, score: (v: T) => number, n: number): Array<
 export function summarise(rows: SiteVisitRow[], leadDates: string[], days: number, now = new Date(), focusDay?: string, site: SiteKey = 'adlerrochefort.com', events: WidgetEventRow[] = []): SiteVisitsSummary {
   const fullBase = summariseAll(rows, leadDates, days, now)
   addEventsPerDay(fullBase.days, events)
-  const full = { ...fullBase, site, hasLeads: site === 'adlerrochefort.com', comparator: summariseComparator(events, rows) }
+  const full = { ...fullBase, site, hasLeads: site === 'adlerrochefort.com', comparator: summariseComparator(events, rows), experiences: summariseExperiences(events) }
   if (!focusDay || !full.days.some((d) => d.date === focusDay)) return full
   const dayRows = rows.filter((r) => lisbonDate(r.created_at) === focusDay)
   const dayLeads = leadDates.filter((l) => lisbonDate(l) === focusDay)
   const dayEvents = events.filter((e) => lisbonDate(e.created_at) === focusDay)
   const focused = summariseAll(dayRows, dayLeads, days, now)
   // Attribution still looks at the whole period's page views (the landing may be on an earlier row).
-  return { ...focused, days: full.days, focusDay, site, hasLeads: full.hasLeads, comparator: summariseComparator(dayEvents, rows) }
+  return { ...focused, days: full.days, focusDay, site, hasLeads: full.hasLeads, comparator: summariseComparator(dayEvents, rows), experiences: summariseExperiences(dayEvents) }
 }
 
 function addEventsPerDay(dayList: DayStat[], events: WidgetEventRow[]) {
@@ -131,6 +141,7 @@ function addEventsPerDay(dayList: DayStat[], events: WidgetEventRow[]) {
     if (!d) continue
     if (e.event === 'quote_viewed') d.quotes++
     if (e.event === 'sale_confirmed') d.sales++
+    if (e.event === 'experience_clicked') d.experiences++
   }
 }
 
@@ -171,6 +182,7 @@ export function summariseComparator(events: WidgetEventRow[], rows: SiteVisitRow
   let quotes = 0, clicks = 0, saleCount = 0
 
   for (const e of events) {
+    if (e.event === 'experience_clicked') continue
     const trip = tripLabel(e.trip_type)
     const t = trips.get(trip) || { quotes: 0, clicks: 0, sales: 0 }
     const src = sourceOf(e)
@@ -210,9 +222,32 @@ export function summariseComparator(events: WidgetEventRow[], rows: SiteVisitRow
   }
 }
 
-function summariseAll(rows: SiteVisitRow[], leadDates: string[], days: number, now: Date): Omit<SiteVisitsSummary, 'site' | 'hasLeads' | 'comparator'> {
+const ORIGIN_LABEL: Record<string, string> = { catalogue: 'General catalogue' }
+
+/** Viator clicks by destination (from the product link) and by the page or section of the site that led there. */
+export function summariseExperiences(events: WidgetEventRow[]): ExperiencesSummary {
+  const destinations = new Map<string, number>()
+  const origins = new Map<string, number>()
+  const visits = new Set<string>()
+  let clicks = 0
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  for (const e of events) {
+    if (e.event !== 'experience_clicked') continue
+    clicks++
+    visits.add(e.session_id || e.visit_id || `${e.created_at}${e.path}`)
+    const d = text(e.data?.destination) ?? 'Not stated'
+    destinations.set(d, (destinations.get(d) || 0) + 1)
+    const o = text(e.data?.origin) ?? 'catalogue'
+    const label = ORIGIN_LABEL[o] ?? o
+    origins.set(label, (origins.get(label) || 0) + 1)
+  }
+  const list = (m: Map<string, number>) => top(m, (v) => v, 100).map(([label, n]) => ({ label, clicks: n }))
+  return { clicks, visits: visits.size, destinations: list(destinations), origins: list(origins) }
+}
+
+function summariseAll(rows: SiteVisitRow[], leadDates: string[], days: number, now: Date): Omit<SiteVisitsSummary, 'site' | 'hasLeads' | 'comparator' | 'experiences'> {
   const range = dayRange(days, now)
-  const byDay = new Map(range.map((d) => [d, { date: d, pageViews: 0, visits: 0, fromGoogle: 0, fromAi: 0, leads: 0, quotes: 0, sales: 0 }]))
+  const byDay = new Map(range.map((d) => [d, { date: d, pageViews: 0, visits: 0, fromGoogle: 0, fromAi: 0, leads: 0, quotes: 0, sales: 0, experiences: 0 }]))
   const sessionsByDay = new Map<string, Set<string>>()
   const allSessions = new Set<string>()
   const sources = new Map<string, number>()

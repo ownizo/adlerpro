@@ -3,7 +3,7 @@ import { dayRange, summarise, type SiteKey, type SiteVisitRow, type SiteVisitsSu
 
 const COLUMNS = 'created_at, visit_id, session_id, path, lang, is_landing, source, medium, country, device, duration_seconds'
 const PAGE = 1000
-const EVENT_COLUMNS = 'created_at, event, visit_id, session_id, path, country, trip_type, insurer, price, currency'
+const EVENT_COLUMNS = 'created_at, event, visit_id, session_id, path, country, trip_type, insurer, price, currency, data'
 
 export async function getSiteVisitsSummary(days: number, focusDay?: string, site: SiteKey = 'adlerrochefort.com'): Promise<SiteVisitsSummary> {
   const db = supabaseAdmin

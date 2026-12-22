@@ -115,3 +115,10 @@ test('pridefly.com and billionpearl.com are no longer tracked (projects removed 
     assert.equal(buildWidgetEvent({ action: 'widget-event', event: 'quote_viewed', visitId: 'x', sessionId: null, path: '/', url: `https://${host}/`, tripType: 'forTourism', data: {} }, { userAgent: UA, country: 'PT' }), null)
   }
 })
+
+test('experience_clicked keeps destination, origin and product', () => {
+  const r = buildWidgetEvent({ action: 'widget-event', event: 'experience_clicked', visitId: 'x1', sessionId: 's', path: '/experiences/5383GOURMET', url: 'https://disordia.com/experiences/5383GOURMET?from=lisbon-food', data: { destination: 'Lisbon', origin: 'lisbon-food', product: '5383GOURMET' } }, { userAgent: UA, country: 'GB' })
+  assert.equal(r!.event, 'experience_clicked')
+  assert.deepEqual(r!.data, { destination: 'Lisbon', origin: 'lisbon-food', product: '5383GOURMET' })
+  assert.equal(r!.price, null)
+})

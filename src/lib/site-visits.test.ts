@@ -93,3 +93,15 @@ test('comparator funnel counts quotes, clicks and sales, revenue per currency an
   assert.equal(c.sources.find((s) => s.label.startsWith('Not attributable'))?.quotes, 1)
   assert.equal(c.tripTypes[0].label, 'Leisure')
 })
+
+test('Viator clicks are grouped by city and origin, and never mixed with the insurance comparator', () => {
+  const ev = (destination: string, origin: string, session_id: string): WidgetEventRow => ({ created_at: '2026-10-18T10:05:00Z', event: 'experience_clicked', visit_id: 'v', session_id, path: '/experiences/X', country: 'GB', trip_type: null, insurer: null, price: null, currency: null, data: { destination, origin } })
+  const s = summarise([row({})], [], 3, now, undefined, 'disordia.com', [ev('Lisbon', 'lisbon-food', 'a'), ev('Lisbon', 'catalogue', 'a'), ev('Kuta', 'bali-surf', 'b')])
+  assert.equal(s.experiences.clicks, 3)
+  assert.equal(s.experiences.visits, 2)
+  assert.deepEqual(s.experiences.destinations, [{ label: 'Lisbon', clicks: 2 }, { label: 'Kuta', clicks: 1 }])
+  assert.ok(s.experiences.origins.some((o) => o.label === 'General catalogue'))
+  assert.equal(s.days.at(-1)!.experiences, 3)
+  assert.deepEqual(s.comparator.tripTypes, [])
+  assert.equal(s.comparator.totals.quotes, 0)
+})
