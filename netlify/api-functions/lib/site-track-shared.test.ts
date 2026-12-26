@@ -129,3 +129,18 @@ test('voyelis.com: a click through to Viator is accepted', () => {
   assert.equal(r!.event, 'experience_clicked')
   assert.deepEqual(r!.data, { destination: 'Lisbon', origin: '/fr/guides/x', product: '5383GOURMET' })
 })
+
+test('voyavist.com: English and French, comparator events accepted, deploy previews ignored', () => {
+  const visit = (url: string, path: string) => buildTrackedVisit({ action: 'visit-start', visitId: 'vv1', path, url, referrer: 'https://www.google.com/' }, { userAgent: UA, country: 'FR' })
+  const fr = visit('https://voyavist.com/fr/guides', '/fr/guides')
+  assert.ok(fr && fr.kind === 'start')
+  assert.equal(fr.row.site, 'voyavist.com')
+  assert.equal(fr.row.lang, 'fr')
+  const en = visit('https://voyavist.com/guides', '/guides')
+  assert.ok(en && en.kind === 'start')
+  assert.equal(en.row.lang, 'en')
+  assert.equal(visit('https://main--voyavist.netlify.app/', '/'), null)
+  const w = buildWidgetEvent({ action: 'widget-event', event: 'offer_clicked', visitId: 'vv1', sessionId: null, path: '/compare', url: 'https://voyavist.com/compare', tripType: 'holiday', data: { insurer: 'Mutuaide', price: 44.3, currency: 'EUR', position: 1 } }, { userAgent: UA, country: 'FR' })
+  assert.equal(w!.site, 'voyavist.com')
+  assert.equal(w!.price, 44.3)
+})

@@ -3,26 +3,29 @@
 // ownizo/guardemar_site), voyelis.com (src/components/VisitTracker.astro in
 // ownizo/voyelis) or
 // staysutra.com (src/components/site-visit-counter.tsx in ownizo/staysutra) or
-// disordia.com (src/components/visit-tracker.tsx in ownizo/disordia) into a public.site_visits row with site = the host.
+// disordia.com (src/components/visit-tracker.tsx in ownizo/disordia) or
+// voyavist.com (src/lib/visits.ts in ownizo/voyavist) into a public.site_visits row with site = the host.
 //
 // Same rules as the adlerrochefort.com counter (ownizo/adlerrochefort,
 // netlify/functions/lib/site-visit.mjs): nothing personal is kept — no IP, no
 // user-agent string. The user agent is only read to drop bots and classify the
 // device; the country comes from Netlify's geolocation.
 
-export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'staysutra.com', 'disordia.com'] as const
+export const TRACKED_SITES = ['viagemgarantida.com', 'guardemar.com', 'voyelis.com', 'staysutra.com', 'disordia.com', 'voyavist.com'] as const
 
 // Main language of each site (Guardemar is in British English, Viagem Garantida in Portuguese).
 // Voyelis is multilingual: English at the root, /de, /fr and /es for the other languages.
 // Stay Sutra is in Spanish (with English alongside on the same pages, no language prefix).
 // Disordia is in English only (US travellers).
-const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'staysutra.com': 'es', 'disordia.com': 'en' }
+// Voyavist is in English at the root and French under /fr.
+const SITE_LANG: Record<TrackedSite, string> = { 'viagemgarantida.com': 'pt', 'guardemar.com': 'en', 'voyelis.com': 'en', 'staysutra.com': 'es', 'disordia.com': 'en', 'voyavist.com': 'en' }
 
 export function langOf(site: TrackedSite, path: string) {
   if (site === 'voyelis.com') {
     const m = path.match(/^\/(de|fr|es)(\/|$)/)
     if (m) return m[1]
   }
+  if (site === 'voyavist.com' && /^\/fr(\/|$)/.test(path)) return 'fr'
   return SITE_LANG[site]
 }
 export type TrackedSite = (typeof TRACKED_SITES)[number]
